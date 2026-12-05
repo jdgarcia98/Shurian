@@ -229,6 +229,58 @@ export async function fetchElitProducts(params: FetchElitParams = {}): Promise<{
   }
 }
 
+export async function fetchElitProductById(productId: string): Promise<Product | null> {
+  const numericId = productId.replace(/^elit-/, "").trim();
+  if (!numericId || !/^\d+$/.test(numericId)) {
+    return null;
+  }
+
+  const apiUrl = process.env.ELIT_API_URL || "https://clientes.elit.com.ar/v1/api/productos";
+  const userId = Number(process.env.ELIT_USER_ID || 28435);
+  const token = process.env.ELIT_TOKEN || "seup3oavav";
+
+  try {
+    const queryParams = new URLSearchParams();
+    queryParams.set("id", numericId);
+    queryParams.set("limit", "10");
+
+    const res = await fetch(`${apiUrl}?${queryParams.toString()}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        user_id: userId,
+        token: token,
+      }),
+      next: { revalidate: 300 },
+    });
+
+    if (res.ok) {
+      const data: ElitApiResponse = await res.json();
+      if (data.resultado && Array.isArray(data.resultado)) {
+        const exactMatch = data.resultado.find((item) => String(item.id) === numericId);
+        if (exactMatch) {
+          return transformElitProduct(exactMatch);
+        }
+      }
+    }
+  } catch (error) {
+    console.error(`[Elit API] Error fetching product by id ${numericId}:`, error);
+  }
+
+  // Fallback: check the first page of products if the API ignored the id filter
+  try {
+    const { products } = await fetchElitProducts({ limit: 100 });
+    const found = products.find((p) => p.id === `elit-${numericId}`);
+    if (found) return found;
+  } catch (error) {
+    console.error(`[Elit API] Fallback fetch failed for ${numericId}:`, error);
+  }
+
+  return null;
+}
+
 export interface ElitCategoryItem {
   nombre: string;
   uri: string;

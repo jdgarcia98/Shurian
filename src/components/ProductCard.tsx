@@ -5,11 +5,13 @@ import { Product } from "@/types";
 import { useCartStore } from "@/store/useCartStore";
 import { formatARS } from "@/utils/currency";
 import { generateProductInquiryWhatsAppUrl } from "@/utils/whatsapp";
+import { getDefaultProductUrl, shareProductLink } from "@/utils/share";
 import {
   ShoppingCart,
   Check,
   Eye,
   MessageCircle,
+  Share2,
 } from "lucide-react";
 
 interface ProductCardProps {
@@ -19,6 +21,7 @@ interface ProductCardProps {
 export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
   const { addItem, setSelectedProductForQuickView } = useCartStore();
   const [justAdded, setJustAdded] = useState(false);
+  const [justShared, setJustShared] = useState(false);
 
   const handleAddToCart = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -30,6 +33,15 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
   const handleQuickView = (e: React.MouseEvent) => {
     e.stopPropagation();
     setSelectedProductForQuickView(product);
+  };
+
+  const handleShareLink = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const result = await shareProductLink(product);
+    if (result === "copied" || result === "shared") {
+      setJustShared(true);
+      setTimeout(() => setJustShared(false), 2000);
+    }
   };
 
   const badgeColorMap: Record<string, string> = {
@@ -90,17 +102,44 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
           </button>
         </div>
 
-        {/* WhatsApp Direct Product Inquiry Icon */}
-        <a
-          href={generateProductInquiryWhatsAppUrl(product.name, product.price)}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={(e) => e.stopPropagation()}
-          title="Consultar por WhatsApp sobre este producto"
-          className="absolute top-3 right-3 p-2 rounded-full bg-white/95 hover:bg-emerald-500 text-emerald-600 hover:text-white border border-zinc-200 shadow-sm transition-all z-10"
-        >
-          <MessageCircle className="w-3.5 h-3.5" />
-        </a>
+        {/* Top-Right Quick Actions: Share Link + WhatsApp Inquiry */}
+        <div className="absolute top-3 right-3 flex items-center gap-1.5 z-10">
+          <button
+            type="button"
+            onClick={handleShareLink}
+            title={justShared ? "¡Link copiado!" : "Compartir link del producto"}
+            aria-label="Compartir link del producto"
+            className={`p-2 rounded-full border shadow-sm transition-all flex items-center gap-1 ${
+              justShared
+                ? "bg-emerald-600 text-white border-emerald-600 px-2.5"
+                : "bg-white/95 hover:bg-zinc-950 text-zinc-700 hover:text-white border-zinc-200"
+            }`}
+          >
+            {justShared ? (
+              <>
+                <Check className="w-3.5 h-3.5" />
+                <span className="text-[10px] font-mono font-bold">¡Link!</span>
+              </>
+            ) : (
+              <Share2 className="w-3.5 h-3.5" />
+            )}
+          </button>
+
+          <a
+            href={generateProductInquiryWhatsAppUrl(
+              product.name,
+              product.price,
+              getDefaultProductUrl(product.id)
+            )}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            title="Consultar por WhatsApp sobre este producto"
+            className="p-2 rounded-full bg-white/95 hover:bg-emerald-500 text-emerald-600 hover:text-white border border-zinc-200 shadow-sm transition-all"
+          >
+            <MessageCircle className="w-3.5 h-3.5" />
+          </a>
+        </div>
       </div>
 
       {/* Content Area */}

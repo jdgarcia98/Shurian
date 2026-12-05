@@ -105,11 +105,14 @@ export function generateRepairWhatsAppUrl(inquiry: RepairInquiry): string {
  */
 export function generateProductInquiryWhatsAppUrl(
   productName: string,
-  price: number
+  price: number,
+  productUrl?: string
 ): string {
-  const message = `¡Hola Shurian! Estoy viendo en su web el producto "${productName}" (${formatARS(
+  const baseMessage = `¡Hola Shurian! Estoy viendo en su web el producto "${productName}" (${formatARS(
     price
   )}) y quería consultar si tienen stock disponible y qué formas de pago tienen. ¡Gracias!`;
+
+  const message = productUrl ? `${baseMessage}\nLink: ${productUrl}` : baseMessage;
 
   return `https://wa.me/${SHURIAN_WHATSAPP_NUMBER}?text=${encodeURIComponent(
     message

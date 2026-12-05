@@ -1,9 +1,16 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Link from "next/link";
 import { useCartStore } from "@/store/useCartStore";
 import { formatARS } from "@/utils/currency";
 import { generateProductInquiryWhatsAppUrl } from "@/utils/whatsapp";
+import {
+  getProductPath,
+  getProductUrl,
+  shareProductLink,
+  generateShareProductWhatsAppUrl,
+} from "@/utils/share";
 import {
   X,
   ShoppingCart,
@@ -12,6 +19,9 @@ import {
   MessageCircle,
   Plus,
   Minus,
+  Link2,
+  Share2,
+  ExternalLink,
 } from "lucide-react";
 
 export const ProductModal: React.FC = () => {
@@ -23,10 +33,12 @@ export const ProductModal: React.FC = () => {
 
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
+  const [shareState, setShareState] = useState<"idle" | "copied" | "shared">("idle");
 
   useEffect(() => {
     setQuantity(1);
     setAdded(false);
+    setShareState("idle");
   }, [selectedProductForQuickView]);
 
   useEffect(() => {
@@ -50,6 +62,7 @@ export const ProductModal: React.FC = () => {
   if (!selectedProductForQuickView) return null;
 
   const product = selectedProductForQuickView;
+  const productUrl = getProductUrl(product.id);
 
   const handleAddToCart = () => {
     addItem(product, quantity);
@@ -58,6 +71,14 @@ export const ProductModal: React.FC = () => {
       setAdded(false);
       setSelectedProductForQuickView(null);
     }, 1200);
+  };
+
+  const handleShare = async () => {
+    const result = await shareProductLink(product);
+    if (result === "copied" || result === "shared") {
+      setShareState(result);
+      setTimeout(() => setShareState("idle"), 2400);
+    }
   };
 
   return (
@@ -129,7 +150,7 @@ export const ProductModal: React.FC = () => {
                 )}
               </div>
 
-              {/* Actions: Quantity + Add to cart + WhatsApp */}
+              {/* Actions: Quantity + Add to cart + WhatsApp + Share */}
               <div className="space-y-3 mb-6 p-4 rounded-2xl bg-zinc-50 border border-zinc-200/80">
                 <div className="flex items-center gap-3">
                   <div className="flex items-center rounded-full bg-white border border-zinc-200 p-1 shadow-sm">
@@ -176,7 +197,11 @@ export const ProductModal: React.FC = () => {
 
                 {/* WhatsApp direct consult button */}
                 <a
-                  href={generateProductInquiryWhatsAppUrl(product.name, product.price)}
+                  href={generateProductInquiryWhatsAppUrl(
+                    product.name,
+                    product.price,
+                    productUrl
+                  )}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="w-full py-2.5 px-4 rounded-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 font-semibold text-xs flex items-center justify-center gap-2 transition-all"
@@ -184,6 +209,53 @@ export const ProductModal: React.FC = () => {
                   <MessageCircle className="w-4 h-4" />
                   <span>Consultar disponibilidad por WhatsApp</span>
                 </a>
+
+                {/* Share link & WhatsApp share */}
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={handleShare}
+                    className={`py-2 px-3 rounded-full border font-semibold text-xs flex items-center justify-center gap-1.5 transition-all ${
+                      shareState !== "idle"
+                        ? "bg-emerald-600 border-emerald-600 text-white"
+                        : "bg-white hover:bg-zinc-100 border-zinc-200 text-zinc-800"
+                    }`}
+                  >
+                    {shareState !== "idle" ? (
+                      <>
+                        <Check className="w-3.5 h-3.5" />
+                        <span>
+                          {shareState === "shared" ? "¡Compartido!" : "¡Link copiado!"}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <Link2 className="w-3.5 h-3.5 text-orange-500" />
+                        <span>Copiar link</span>
+                      </>
+                    )}
+                  </button>
+
+                  <a
+                    href={generateShareProductWhatsAppUrl(product, productUrl)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="py-2 px-3 rounded-full bg-white hover:bg-zinc-100 border border-zinc-200 text-zinc-800 font-semibold text-xs flex items-center justify-center gap-1.5 transition-all"
+                  >
+                    <Share2 className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>Compartir</span>
+                  </a>
+                </div>
+
+                {/* Direct link to full product page */}
+                <Link
+                  href={getProductPath(product.id)}
+                  onClick={() => setSelectedProductForQuickView(null)}
+                  className="w-full pt-1 text-center text-[11px] font-mono text-zinc-500 hover:text-orange-600 inline-flex items-center justify-center gap-1 transition-colors"
+                >
+                  <ExternalLink className="w-3 h-3" />
+                  <span>Abrir página completa del producto</span>
+                </Link>
               </div>
 
               {/* Description */}

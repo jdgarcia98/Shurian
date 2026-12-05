@@ -276,6 +276,57 @@ export async function fetchTiendanubeProducts(
   }
 }
 
+export async function fetchTiendanubeProductById(productId: string): Promise<Product | null> {
+  const numericId = productId.replace(/^tiendanube-/, "").trim();
+  if (!numericId || !/^\d+$/.test(numericId)) {
+    return null;
+  }
+
+  // 1. Check cached/full Tiendanube list first (fast path)
+  try {
+    const products = await fetchTiendanubeProducts();
+    const cachedMatch = products.find((p) => p.id === `tiendanube-${numericId}`);
+    if (cachedMatch) {
+      return cachedMatch;
+    }
+  } catch (error) {
+    console.warn(`[Tiendanube] List lookup failed for ${numericId}:`, error);
+  }
+
+  // 2. Direct single-product API call
+  const { storeId, accessToken, userAgent } = getTiendanubeCredentials();
+  if (!storeId || !accessToken) {
+    return null;
+  }
+
+  try {
+    const url = `https://api.tiendanube.com/v1/${storeId}/products/${numericId}`;
+    const res = await fetch(url, {
+      method: "GET",
+      headers: {
+        Authentication: `bearer ${accessToken}`,
+        "User-Agent": userAgent,
+        "Content-Type": "application/json",
+      },
+      cache: "no-store",
+    });
+
+    if (!res.ok) {
+      return null;
+    }
+
+    const raw: TiendanubeProductRaw = await res.json();
+    if (!raw || raw.published === false) {
+      return null;
+    }
+
+    return transformTiendanubeProduct(raw);
+  } catch (error) {
+    console.error(`[Tiendanube] Error fetching product ${numericId}:`, error);
+    return null;
+  }
+}
+
 export async function fetchTiendanubeCategoriesAndBrands(): Promise<{
   categorias: { nombre: string; uri: string; supplier: "tiendanube" }[];
   marcas: string[];
